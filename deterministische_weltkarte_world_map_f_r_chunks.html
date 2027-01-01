@@ -1,0 +1,948 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hexenwiese 3D – Babylon.js</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.babylonjs.com/babylon.js"></script>
+  <script src="https://cdn.babylonjs.com/loaders/babylonjs.loaders.min.js"></script>
+  <style>
+    html, body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      background: #0f172a;
+      font-family: "Inter", system-ui, -apple-system, sans-serif;
+    }
+    #renderCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+      outline: none;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="renderCanvas"></canvas>
+
+  <!-- Kompaktes HUD oben links (ohne dauerhafte Steuerungsliste) -->
+  <div class="pointer-events-none fixed top-4 left-4 z-10 flex flex-col gap-2 max-w-sm">
+    <div class="rounded-2xl bg-slate-900/70 backdrop-blur-md border border-white/15 px-4 py-2.5 text-white shadow-xl">
+      <div class="flex items-center gap-2">
+        <span class="inline-block h-2.5 w-2.5 rounded-full bg-emerald-400" id="statusDot"></span>
+        <h1 class="text-sm font-semibold tracking-wide">Hexenwiese 3D</h1>
+        <span id="formBadge" class="ml-auto rounded-md bg-emerald-500/25 border border-emerald-400/30 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-emerald-200">Hexe</span>
+      </div>
+      <p id="statusText" class="mt-1 text-xs text-slate-200/90">
+        Suche 3D-Modelle in GitHub (hexe/ &amp; mouse/)...
+      </p>
+    </div>
+
+    <!-- Fehler-/Hinweisbox (statt alert()) -->
+    <div id="infoBox" class="hidden pointer-events-auto rounded-2xl bg-amber-950/85 backdrop-blur-md border border-amber-400/30 px-4 py-3 text-xs text-amber-100 shadow-xl"></div>
+  </div>
+
+  <!-- Kleiner Menü-Button oben rechts -->
+  <button id="menuBtn" class="fixed top-4 right-4 z-20 rounded-xl bg-slate-900/70 hover:bg-slate-800/85 backdrop-blur-md border border-white/15 px-3 py-2 text-xs font-medium text-white shadow-lg transition">
+    Menü (Esc)
+  </button>
+
+  <!-- ESC-Menü (Steuerungsübersicht) -->
+  <div id="escMenu" class="hidden fixed inset-0 z-30 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
+    <div class="w-full max-w-md rounded-2xl bg-slate-900/95 border border-white/15 p-6 text-white shadow-2xl">
+      <div class="flex items-center justify-between border-b border-white/10 pb-3">
+        <h2 class="text-lg font-semibold">Steuerung</h2>
+        <button id="closeMenuBtn" class="rounded-lg bg-white/10 hover:bg-white/20 px-2.5 py-1 text-xs font-medium transition">Schließen (Esc)</button>
+      </div>
+      <div class="mt-4 space-y-2.5 text-sm">
+        <div class="flex items-center justify-between rounded-xl bg-white/5 px-3 py-2">
+          <span class="text-slate-300">Laufen</span>
+          <span class="rounded-md bg-white/10 px-2 py-0.5 text-xs font-semibold">W / A / S / D oder Pfeile</span>
+        </div>
+        <div class="flex items-center justify-between rounded-xl bg-white/5 px-3 py-2">
+          <span class="text-slate-300">Sprinten</span>
+          <span class="rounded-md bg-white/10 px-2 py-0.5 text-xs font-semibold">Shift</span>
+        </div>
+        <div class="flex items-center justify-between rounded-xl bg-white/5 px-3 py-2">
+          <span class="text-slate-300">Verwandeln (Hexe ⇄ Maus)</span>
+          <span class="rounded-md bg-emerald-500/20 border border-emerald-400/30 px-2 py-0.5 text-xs font-semibold text-emerald-200">Q</span>
+        </div>
+        <div class="flex items-center justify-between rounded-xl bg-white/5 px-3 py-2">
+          <span class="text-slate-300">Springen <em class="text-xs text-slate-400">(nur Hexe)</em></span>
+          <span class="rounded-md bg-white/10 px-2 py-0.5 text-xs font-semibold">Leertaste</span>
+        </div>
+        <div class="flex items-center justify-between rounded-xl bg-white/5 px-3 py-2">
+          <span class="text-slate-300">Hinhocken <em class="text-xs text-slate-400">(nur Hexe)</em></span>
+          <span class="rounded-md bg-white/10 px-2 py-0.5 text-xs font-semibold">Strg / Ctrl</span>
+        </div>
+        <div class="flex items-center justify-between rounded-xl bg-white/5 px-3 py-2">
+          <span class="text-slate-300">Kamera drehen / Zoom</span>
+          <span class="rounded-md bg-white/10 px-2 py-0.5 text-xs font-semibold">Maus ziehen / Rad</span>
+        </div>
+      </div>
+      <p class="mt-4 text-center text-xs text-slate-400">
+        Drücke <span class="text-slate-200 font-medium">Esc</span>, um weiterzuspielen.
+      </p>
+    </div>
+  </div>
+      <p id="statusText" class="mt-1 text-xs text-slate-200/90">
+        Suche 3D-Modell in GitHub (BussProducts/gametest)...
+      </p>
+      <div class="mt-2.5 flex flex-wrap gap-1.5 text-[11px] text-slate-200">
+        <span class="rounded-lg bg-white/10 px-2 py-0.5 font-medium">WASD / Pfeile: Laufen</span>
+        <span class="rounded-lg bg-white/10 px-2 py-0.5 font-medium">Shift: Sprint</span>
+        <span class="rounded-lg bg-white/10 px-2 py-0.5 font-medium">Maus: Kamera drehen</span>
+      </div>
+    </div>
+
+    <!-- Fehler-/Hinweisbox (statt alert()) -->
+    <div id="infoBox" class="hidden pointer-events-auto rounded-2xl bg-amber-950/85 backdrop-blur-md border border-amber-400/30 px-4 py-3 text-xs text-amber-100 shadow-xl"></div>
+  </div>
+
+  <!-- Touch-Steuerung für Mobilgeräte -->
+  <div class="fixed bottom-5 right-5 z-10 grid grid-cols-3 gap-1.5 md:hidden">
+    <div></div>
+    <button data-dir="up" class="touch-btn h-12 w-12 rounded-xl bg-slate-900/65 text-white border border-white/20 active:bg-emerald-500/80">▲</button>
+    <div></div>
+    <button data-dir="left" class="touch-btn h-12 w-12 rounded-xl bg-slate-900/65 text-white border border-white/20 active:bg-emerald-500/80">◀</button>
+    <button data-dir="down" class="touch-btn h-12 w-12 rounded-xl bg-slate-900/65 text-white border border-white/20 active:bg-emerald-500/80">▼</button>
+    <button data-dir="right" class="touch-btn h-12 w-12 rounded-xl bg-slate-900/65 text-white border border-white/20 active:bg-emerald-500/80">▶</button>
+  </div>
+
+  <script>
+    // === Konfiguration ===
+    const GITHUB_OWNER = "BussProducts";
+    const GITHUB_REPO = "gametest";
+    const CHUNK_SIZE = 28;
+    const VIEW_RADIUS = 2; // 5x5 Chunks um den Spieler
+
+    // === Gemeinsame Weltkarte (für Multiplayer: beide Spieler sehen exakt dieselbe Welt) ===
+    const WORLD_MAP = {
+      seed: 20270101,
+      // Feste Objekte mit exakten Weltkoordinaten (x, z)
+      trees: [
+        { x: 6, z: 6, scale: 1.2 },
+        { x: -8, z: 10, scale: 1.0 },
+        { x: 14, z: -9, scale: 1.35 }
+      ],
+      rocks: [
+        { x: 3, z: -4, scale: 0.7 },
+        { x: -5, z: -7, scale: 0.9 }
+      ],
+      flowers: [
+        { x: 1.5, z: 2.2, colorIndex: 0 },
+        { x: -2.0, z: 1.4, colorIndex: 2 }
+      ],
+      // Sichtbare Landmarke (z. B. Stein Kreis / Wegweiser als Orientierungspunkt)
+      landmarks: [
+        { type: "pillar", x: 0, z: -12, height: 3.2, radius: 0.45 }
+      ]
+    };
+
+    const statusDot = document.getElementById("statusDot");
+    const statusText = document.getElementById("statusText");
+    const infoBox = document.getElementById("infoBox");
+    const formBadge = document.getElementById("formBadge");
+    const escMenu = document.getElementById("escMenu");
+    const menuBtn = document.getElementById("menuBtn");
+    const closeMenuBtn = document.getElementById("closeMenuBtn");
+
+    let isMenuOpen = false;
+    function toggleMenu(forceState) {
+      isMenuOpen = typeof forceState === "boolean" ? forceState : !isMenuOpen;
+      escMenu.classList.toggle("hidden", !isMenuOpen);
+    }
+    menuBtn.addEventListener("click", () => toggleMenu(true));
+    closeMenuBtn.addEventListener("click", () => toggleMenu(false));
+
+    function setStatus(text, colorClass = "bg-emerald-400") {
+      statusText.textContent = text;
+      statusDot.className = `inline-block h-2.5 w-2.5 rounded-full ${colorClass}`;
+    }
+
+    function showInfo(html) {
+      infoBox.innerHTML = html;
+      infoBox.classList.remove("hidden");
+    }
+
+    // === Eingabe-Status ===
+    const keys = {
+      forward: false,
+      backward: false,
+      left: false,
+      right: false,
+      sprint: false,
+      crouch: false
+    };
+
+    let onTransformPressed = null;
+    let onJumpPressed = null;
+
+    window.addEventListener("keydown", (e) => {
+      const k = e.key.toLowerCase();
+      if (k === "escape") {
+        toggleMenu();
+        return;
+      }
+      if (isMenuOpen) return;
+
+      if (k === "w" || k === "arrowup") keys.forward = true;
+      if (k === "s" || k === "arrowdown") keys.backward = true;
+      if (k === "a" || k === "arrowleft") keys.left = true;
+      if (k === "d" || k === "arrowright") keys.right = true;
+      if (k === "shift") keys.sprint = true;
+      if (k === "control") keys.crouch = true;
+
+      if (k === "q" && !e.repeat && onTransformPressed) {
+        onTransformPressed();
+      }
+      if (e.code === "Space" && !e.repeat) {
+        e.preventDefault();
+        if (onJumpPressed) onJumpPressed();
+      }
+    });
+
+    window.addEventListener("keyup", (e) => {
+      const k = e.key.toLowerCase();
+      if (k === "w" || k === "arrowup") keys.forward = false;
+      if (k === "s" || k === "arrowdown") keys.backward = false;
+      if (k === "a" || k === "arrowleft") keys.left = false;
+      if (k === "d" || k === "arrowright") keys.right = false;
+      if (k === "shift") keys.sprint = false;
+      if (k === "control") keys.crouch = false;
+    });
+
+    window.addEventListener("keyup", (e) => {
+      const k = e.key.toLowerCase();
+      if (k === "w" || k === "arrowup") keys.forward = false;
+      if (k === "s" || k === "arrowdown") keys.backward = false;
+      if (k === "a" || k === "arrowleft") keys.left = false;
+      if (k === "d" || k === "arrowright") keys.right = false;
+      if (k === "shift") keys.sprint = false;
+    });
+
+    document.querySelectorAll(".touch-btn").forEach((btn) => {
+      const dir = btn.dataset.dir;
+      const setDir = (val) => {
+        if (dir === "up") keys.forward = val;
+        if (dir === "down") keys.backward = val;
+        if (dir === "left") keys.left = val;
+        if (dir === "right") keys.right = val;
+      };
+      btn.addEventListener("touchstart", (e) => { e.preventDefault(); setDir(true); });
+      btn.addEventListener("touchend", (e) => { e.preventDefault(); setDir(false); });
+      btn.addEventListener("mousedown", () => setDir(true));
+      btn.addEventListener("mouseup", () => setDir(false));
+      btn.addEventListener("mouseleave", () => setDir(false));
+    });
+
+    // === Prozedurale Gras-Textur für die Wiese ===
+    function createGrassTexture(scene) {
+      const tex = new BABYLON.DynamicTexture("grassTex", { width: 512, height: 512 }, scene, true);
+      const ctx = tex.getContext();
+      ctx.fillStyle = "#5b8f3c";
+      ctx.fillRect(0, 0, 512, 512);
+
+      // Leichte Farbvariationen für natürlichen Boden
+      for (let i = 0; i < 4500; i++) {
+        const x = Math.random() * 512;
+        const y = Math.random() * 512;
+        const r = 1 + Math.random() * 3.5;
+        const shades = ["#4f8132", "#659b43", "#70a54b", "#548737", "#48762c"];
+        ctx.fillStyle = shades[Math.floor(Math.random() * shades.length)];
+        ctx.globalAlpha = 0.35;
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      tex.update();
+      tex.wrapU = BABYLON.Texture.WRAP_ADDRESSMODE;
+      tex.wrapV = BABYLON.Texture.WRAP_ADDRESSMODE;
+      tex.uScale = 5;
+      tex.vScale = 5;
+      return tex;
+    }
+
+    // === GitHub-API: Automatisch die passende 3D-Datei in einem Unterordner finden ===
+    async function findModelInGitHub(owner, repo, subFolder = "") {
+      const apiUrl = `https://api.github.com/repos/${owner}/${repo}/git/trees/HEAD?recursive=1`;
+      const res = await fetch(apiUrl);
+      if (!res.ok) {
+        throw new Error(`GitHub API Antwort: ${res.status}`);
+      }
+      const data = await res.json();
+      const prefix = subFolder ? `${subFolder.replace(/^\/|\/$/g, "").toLowerCase()}/` : "";
+      const files = (data.tree || []).filter(
+        (item) => item.type === "blob" && (!prefix || item.path.toLowerCase().startsWith(prefix))
+      );
+
+      // Priorität: .glb -> .gltf -> .obj
+      const preferred =
+        files.find((f) => f.path.toLowerCase().endsWith(".glb")) ||
+        files.find((f) => f.path.toLowerCase().endsWith(".gltf")) ||
+        files.find((f) => f.path.toLowerCase().endsWith(".obj"));
+
+      if (!preferred) {
+        return { found: null, files };
+      }
+
+      const branch = data.sha ? "HEAD" : "main";
+      const lastSlash = preferred.path.lastIndexOf("/");
+      const folder = lastSlash >= 0 ? preferred.path.slice(0, lastSlash + 1) : "";
+      const filename = lastSlash >= 0 ? preferred.path.slice(lastSlash + 1) : preferred.path;
+      const rootUrl = `https://raw.githubusercontent.com/${owner}/${repo}/${branch}/${folder}`;
+
+      return { found: { rootUrl, filename, fullPath: preferred.path }, files };
+    }
+
+    // === Fallback-Hexe, falls das Modell nicht geladen werden kann ===
+    function createFallbackWitch(scene, shadowGen) {
+      const root = new BABYLON.TransformNode("fallbackWitch", scene);
+      const darkMat = new BABYLON.PBRMaterial("witchDark", scene);
+      darkMat.albedoColor = new BABYLON.Color3(0.08, 0.08, 0.1);
+      darkMat.roughness = 0.65;
+      darkMat.metallic = 0.1;
+
+      const skinMat = new BABYLON.PBRMaterial("witchSkin", scene);
+      skinMat.albedoColor = new BABYLON.Color3(0.45, 0.6, 0.34);
+      skinMat.roughness = 0.5;
+
+      const skirt = BABYLON.MeshBuilder.CreateCylinder("skirt", { diameterTop: 0.35, diameterBottom: 0.85, height: 0.95, tessellation: 18 }, scene);
+      skirt.position.y = 0.48;
+      skirt.material = darkMat;
+      skirt.parent = root;
+
+      const torso = BABYLON.MeshBuilder.CreateCylinder("torso", { diameterTop: 0.34, diameterBottom: 0.26, height: 0.52, tessellation: 16 }, scene);
+      torso.position.y = 1.15;
+      torso.material = darkMat;
+      torso.parent = root;
+
+      const head = BABYLON.MeshBuilder.CreateSphere("head", { diameter: 0.26 }, scene);
+      head.position.y = 1.54;
+      head.material = skinMat;
+      head.parent = root;
+
+      const brim = BABYLON.MeshBuilder.CreateCylinder("brim", { diameter: 0.72, height: 0.03, tessellation: 24 }, scene);
+      brim.position.y = 1.66;
+      brim.material = darkMat;
+      brim.parent = root;
+
+      const hat = BABYLON.MeshBuilder.CreateCylinder("hat", { diameterTop: 0, diameterBottom: 0.3, height: 0.48, tessellation: 18 }, scene);
+      hat.position.y = 1.9;
+      hat.material = darkMat;
+      hat.parent = root;
+
+      const leftArmPivot = new BABYLON.TransformNode("leftArmPivot", scene);
+      leftArmPivot.position.set(-0.22, 1.36, 0);
+      leftArmPivot.parent = root;
+      const leftArm = BABYLON.MeshBuilder.CreateCylinder("leftArm", { diameterTop: 0.1, diameterBottom: 0.07, height: 0.55 }, scene);
+      leftArm.position.y = -0.24;
+      leftArm.material = darkMat;
+      leftArm.parent = leftArmPivot;
+
+      const rightArmPivot = new BABYLON.TransformNode("rightArmPivot", scene);
+      rightArmPivot.position.set(0.22, 1.36, 0);
+      rightArmPivot.parent = root;
+      const rightArm = BABYLON.MeshBuilder.CreateCylinder("rightArm", { diameterTop: 0.1, diameterBottom: 0.07, height: 0.55 }, scene);
+      rightArm.position.y = -0.24;
+      rightArm.material = darkMat;
+      rightArm.parent = rightArmPivot;
+
+      // Beine (mit Hüft-Pivots) für die Laufbewegung
+      const leftLegPivot = new BABYLON.TransformNode("leftLegPivot", scene);
+      leftLegPivot.position.set(-0.14, 0.85, 0);
+      leftLegPivot.parent = root;
+      const leftLeg = BABYLON.MeshBuilder.CreateCylinder("leftLeg", { diameterTop: 0.14, diameterBottom: 0.1, height: 0.85 }, scene);
+      leftLeg.position.y = -0.42;
+      leftLeg.material = darkMat;
+      leftLeg.parent = leftLegPivot;
+
+      const rightLegPivot = new BABYLON.TransformNode("rightLegPivot", scene);
+      rightLegPivot.position.set(0.14, 0.85, 0);
+      rightLegPivot.parent = root;
+      const rightLeg = BABYLON.MeshBuilder.CreateCylinder("rightLeg", { diameterTop: 0.14, diameterBottom: 0.1, height: 0.85 }, scene);
+      rightLeg.position.y = -0.42;
+      rightLeg.material = darkMat;
+      rightLeg.parent = rightLegPivot;
+
+      [skirt, torso, head, brim, hat, leftArm, rightArm, leftLeg, rightLeg].forEach((m) => shadowGen.addShadowCaster(m));
+      return { root, leftArmPivot, rightArmPivot, leftLegPivot, rightLegPivot };
+    }
+
+    // === Hauptszene erstellen ===
+    async function createScene() {
+      const canvas = document.getElementById("renderCanvas");
+      const engine = new BABYLON.Engine(canvas, true, {
+        preserveDrawingBuffer: true,
+        stencil: true,
+        antialias: true
+      });
+      engine.setHardwareScalingLevel(1 / Math.min(window.devicePixelRatio || 1, 2));
+
+      const scene = new BABYLON.Scene(engine);
+      // Natürlicher blauer Taghimmel & leichter Horizontnebel
+      scene.clearColor = new BABYLON.Color4(0.56, 0.77, 0.96, 1.0);
+      scene.fogMode = BABYLON.Scene.FOGMODE_EXP2;
+      scene.fogColor = new BABYLON.Color3(0.72, 0.85, 0.96);
+      scene.fogDensity = 0.0085;
+
+      // Hochwertiges IBL-Umgebungslicht für PBR-Materialien (die Figur glänzt/wirkt realistisch)
+      try {
+        const envTex = BABYLON.CubeTexture.CreateFromPrefilteredData(
+          "https://assets.babylonjs.com/environments/environmentSpecular.env",
+          scene
+        );
+        scene.environmentTexture = envTex;
+        scene.environmentIntensity = 1.05;
+      } catch (e) {
+        console.warn("IBL konnte nicht geladen werden:", e);
+      }
+
+      // Normales, natürliches Tageslicht (Himmel + Sonne)
+      const hemi = new BABYLON.HemisphericLight("hemi", new BABYLON.Vector3(0, 1, 0), scene);
+      hemi.intensity = 0.85;
+      hemi.diffuse = new BABYLON.Color3(0.92, 0.96, 1.0);
+      hemi.groundColor = new BABYLON.Color3(0.32, 0.42, 0.25);
+
+      const sun = new BABYLON.DirectionalLight("sun", new BABYLON.Vector3(-0.45, -0.82, -0.35), scene);
+      sun.position = new BABYLON.Vector3(20, 36, 16);
+      sun.intensity = 2.4;
+      sun.diffuse = new BABYLON.Color3(1.0, 0.96, 0.88);
+      sun.specular = new BABYLON.Color3(1.0, 0.97, 0.92);
+
+      // Weiche Schatten für die Figur & Bäume
+      const shadowGen = new BABYLON.ShadowGenerator(2048, sun);
+      shadowGen.useBlurExponentialShadowMap = true;
+      shadowGen.blurKernel = 16;
+      shadowGen.darkness = 0.35;
+
+      // ACES Tone Mapping & FXAA für beste Bildqualität
+      scene.imageProcessingConfiguration.toneMappingEnabled = true;
+      scene.imageProcessingConfiguration.toneMappingType = BABYLON.ImageProcessingConfiguration.TONEMAPPING_ACES;
+      scene.imageProcessingConfiguration.exposure = 1.05;
+      scene.imageProcessingConfiguration.contrast = 1.08;
+
+      const pipeline = new BABYLON.DefaultRenderingPipeline("defaultPipeline", true, scene);
+      pipeline.samples = 4;
+      pipeline.fxaaEnabled = true;
+      pipeline.bloomEnabled = true;
+      pipeline.bloomThreshold = 0.92;
+      pipeline.bloomWeight = 0.12;
+
+      // Third-Person-Kamera
+      const camera = new BABYLON.ArcRotateCamera("cam", -Math.PI / 2, 1.18, 5.2, new BABYLON.Vector3(0, 1.15, 0), scene);
+      camera.attachControl(canvas, true);
+      camera.lowerBetaLimit = 0.35;
+      camera.upperBetaLimit = Math.PI / 2 - 0.06;
+      camera.lowerRadiusLimit = 2.0;
+      camera.upperRadiusLimit = 14.0;
+      camera.wheelPrecision = 30;
+      camera.panningSensibility = 0;
+
+      // === Materialien für die normale Wiesen-Umwelt ===
+      const grassMat = new BABYLON.StandardMaterial("grassMat", scene);
+      grassMat.diffuseTexture = createGrassTexture(scene);
+      grassMat.specularColor = new BABYLON.Color3(0.05, 0.05, 0.05);
+
+      const trunkMat = new BABYLON.PBRMaterial("trunkMat", scene);
+      trunkMat.albedoColor = new BABYLON.Color3(0.36, 0.24, 0.14);
+      trunkMat.roughness = 0.9;
+
+      const leafMat = new BABYLON.PBRMaterial("leafMat", scene);
+      leafMat.albedoColor = new BABYLON.Color3(0.24, 0.52, 0.20);
+      leafMat.roughness = 0.78;
+
+      const rockMat = new BABYLON.PBRMaterial("rockMat", scene);
+      rockMat.albedoColor = new BABYLON.Color3(0.52, 0.53, 0.50);
+      rockMat.roughness = 0.88;
+
+      const flowerColors = [
+        new BABYLON.Color3(0.98, 0.92, 0.42),
+        new BABYLON.Color3(0.96, 0.96, 0.96),
+        new BABYLON.Color3(0.88, 0.45, 0.62)
+      ];
+      const flowerMats = flowerColors.map((c, idx) => {
+        const m = new BABYLON.StandardMaterial("flowerMat" + idx, scene);
+        m.diffuseColor = c;
+        m.specularColor = BABYLON.Color3.Black();
+        return m;
+      });
+
+      // === Unendliche Wiese im Chunk-System ===
+      const chunks = new Map();
+      const landmarkMat = new BABYLON.PBRMaterial("landmarkMat", scene);
+      landmarkMat.albedoColor = new BABYLON.Color3(0.42, 0.44, 0.48);
+      landmarkMat.roughness = 0.82;
+
+      function seededRand(seed) {
+        let s = Math.sin(seed * 127.1 + 311.7) * 43758.5453123;
+        return s - Math.floor(s);
+      }
+
+      function createTreeMesh(name, x, z, s, root) {
+        const trunk = BABYLON.MeshBuilder.CreateCylinder(`${name}_trunk`, { diameterTop: 0.28, diameterBottom: 0.42, height: 2.2, tessellation: 8 }, scene);
+        trunk.position.set(x, 1.1 * s, z);
+        trunk.scaling.set(s, s, s);
+        trunk.material = trunkMat;
+        trunk.parent = root;
+        shadowGen.addShadowCaster(trunk);
+
+        const crown = BABYLON.MeshBuilder.CreateSphere(`${name}_crown`, { diameter: 2.6, segments: 6 }, scene);
+        crown.position.set(x, 2.9 * s, z);
+        crown.scaling.set(s, s * 0.88, s);
+        crown.material = leafMat;
+        crown.parent = root;
+        shadowGen.addShadowCaster(crown);
+      }
+
+      function createRockMesh(name, x, z, s, rotY, root) {
+        const rock = BABYLON.MeshBuilder.CreatePolyhedron(name, { type: 1, size: s }, scene);
+        rock.position.set(x, s * 0.45, z);
+        rock.rotation.set(0.3, rotY, 0);
+        rock.material = rockMat;
+        rock.receiveShadows = true;
+        rock.parent = root;
+      }
+
+      function createFlowerMesh(name, x, z, radius, colorIndex, root) {
+        const f = BABYLON.MeshBuilder.CreateDisc(name, { radius, tessellation: 6 }, scene);
+        f.position.set(x, 0.04, z);
+        f.rotation.x = Math.PI / 2;
+        f.material = flowerMats[colorIndex % flowerMats.length];
+        f.parent = root;
+      }
+
+      function buildChunk(cx, cz) {
+        const root = new BABYLON.TransformNode(`chunk_${cx}_${cz}`, scene);
+        const worldX = cx * CHUNK_SIZE;
+        const worldZ = cz * CHUNK_SIZE;
+        const minX = worldX - CHUNK_SIZE / 2;
+        const maxX = worldX + CHUNK_SIZE / 2;
+        const minZ = worldZ - CHUNK_SIZE / 2;
+        const maxZ = worldZ + CHUNK_SIZE / 2;
+
+        const ground = BABYLON.MeshBuilder.CreateGround(`ground_${cx}_${cz}`, { width: CHUNK_SIZE, height: CHUNK_SIZE, subdivisions: 2 }, scene);
+        ground.position.set(worldX, 0, worldZ);
+        ground.material = grassMat;
+        ground.receiveShadows = true;
+        ground.parent = root;
+
+        const seedBase = (cx * 73856093) ^ (cz * 19349663) ^ (WORLD_MAP.seed * 2654435761);
+        // Bäume (prozedural)
+        const treeCount = 2 + Math.floor(seededRand(seedBase + 1) * 3);
+        for (let i = 0; i < treeCount; i++) {
+          const rx = (seededRand(seedBase + 10 + i * 3) - 0.5) * (CHUNK_SIZE - 4);
+          const rz = (seededRand(seedBase + 11 + i * 3) - 0.5) * (CHUNK_SIZE - 4);
+          if (Math.hypot(worldX + rx, worldZ + rz) < 6) continue;
+          const s = 0.8 + seededRand(seedBase + 12 + i * 3) * 0.7;
+          createTreeMesh(`trunk_${cx}_${cz}_${i}`, worldX + rx, worldZ + rz, s, root);
+        }
+
+        // Steine (prozedural)
+        const rockCount = 1 + Math.floor(seededRand(seedBase + 2) * 3);
+        for (let i = 0; i < rockCount; i++) {
+          const rx = (seededRand(seedBase + 40 + i * 3) - 0.5) * (CHUNK_SIZE - 3);
+          const rz = (seededRand(seedBase + 41 + i * 3) - 0.5) * (CHUNK_SIZE - 3);
+          if (Math.hypot(worldX + rx, worldZ + rz) < 4) continue;
+          const s = 0.3 + seededRand(seedBase + 42 + i * 3) * 0.55;
+          createRockMesh(`rock_${cx}_${cz}_${i}`, worldX + rx, worldZ + rz, s, seededRand(seedBase + i) * 3, root);
+        }
+
+        // Wildblumen (prozedural)
+        const flowerCount = 10 + Math.floor(seededRand(seedBase + 3) * 10);
+        for (let i = 0; i < flowerCount; i++) {
+          const rx = (seededRand(seedBase + 80 + i * 3) - 0.5) * (CHUNK_SIZE - 2);
+          const rz = (seededRand(seedBase + 81 + i * 3) - 0.5) * (CHUNK_SIZE - 2);
+          createFlowerMesh(`flower_${cx}_${cz}_${i}`, worldX + rx, worldZ + rz, 0.12 + seededRand(seedBase + 82 + i) * 0.08, i, root);
+        }
+
+        // Feste Objekte aus WORLD_MAP einfügen, die in diesem Chunk liegen
+        const inChunk = (x, z) => x >= minX && x < maxX && z >= minZ && z < maxZ;
+
+        WORLD_MAP.trees.forEach((t, idx) => {
+          if (inChunk(t.x, t.z)) createTreeMesh(`map_tree_${idx}`, t.x, t.z, t.scale || 1, root);
+        });
+        WORLD_MAP.rocks.forEach((r, idx) => {
+          if (inChunk(r.x, r.z)) createRockMesh(`map_rock_${idx}`, r.x, r.z, r.scale || 0.6, 0.4, root);
+        });
+        WORLD_MAP.flowers.forEach((f, idx) => {
+          if (inChunk(f.x, f.z)) createFlowerMesh(`map_flower_${idx}`, f.x, f.z, 0.18, f.colorIndex || 0, root);
+        });
+        WORLD_MAP.landmarks.forEach((lm, idx) => {
+          if (inChunk(lm.x, lm.z) && lm.type === "pillar") {
+            const pillar = BABYLON.MeshBuilder.CreateCylinder(`map_pillar_${idx}`, {
+              diameter: (lm.radius || 0.45) * 2,
+              height: lm.height || 3.0,
+              tessellation: 12
+            }, scene);
+            pillar.position.set(lm.x, (lm.height || 3.0) / 2, lm.z);
+            pillar.material = landmarkMat;
+            pillar.parent = root;
+            shadowGen.addShadowCaster(pillar);
+          }
+        });
+
+        return root;
+      }
+
+      function updateChunks(px, pz) {
+        const cx = Math.round(px / CHUNK_SIZE);
+        const cz = Math.round(pz / CHUNK_SIZE);
+        const needed = new Set();
+
+        for (let dx = -VIEW_RADIUS; dx <= VIEW_RADIUS; dx++) {
+          for (let dz = -VIEW_RADIUS; dz <= VIEW_RADIUS; dz++) {
+            const key = `${cx + dx},${cz + dz}`;
+            needed.add(key);
+            if (!chunks.has(key)) {
+              chunks.set(key, buildChunk(cx + dx, cz + dz));
+            }
+          }
+        }
+
+        for (const [key, node] of chunks.entries()) {
+          if (!needed.has(key)) {
+            node.dispose();
+            chunks.delete(key);
+          }
+        }
+      }
+
+      // === Spieler-Wurzelknoten & beide Figuren (Hexe & Maus) laden ===
+      const playerRoot = new BABYLON.TransformNode("playerRoot", scene);
+
+      async function loadCharacterFolder(folderName, targetHeight, label) {
+        const container = new BABYLON.TransformNode(`${folderName}Container`, scene);
+        container.parent = playerRoot;
+
+        const state = {
+          label,
+          container,
+          modelRoot: null,
+          baseY: 0,
+          baseScale: 1,
+          walkAnimGroups: [],
+          idleAnimGroups: [],
+          skeletonLimbs: null,
+          fallbackRig: null,
+          loadedFile: null
+        };
+
+        try {
+          const { found } = await findModelInGitHub(GITHUB_OWNER, GITHUB_REPO, folderName);
+          if (!found) {
+            throw new Error(`Keine .glb-, .gltf- oder .obj-Datei in "${folderName}/" gefunden.`);
+          }
+
+          const result = await BABYLON.SceneLoader.ImportMeshAsync("", found.rootUrl, found.filename, scene);
+          const modelRoot = result.meshes[0];
+          modelRoot.parent = container;
+          modelRoot.rotationQuaternion = null;
+          modelRoot.rotation.y = 0;
+
+          modelRoot.computeWorldMatrix(true);
+          const bounds = modelRoot.getHierarchyBoundingVectors(true);
+          const height = Math.max(0.001, bounds.max.y - bounds.min.y);
+          const scale = targetHeight / height;
+          modelRoot.scaling.setAll(scale);
+
+          modelRoot.computeWorldMatrix(true);
+          const scaledBounds = modelRoot.getHierarchyBoundingVectors(true);
+          modelRoot.position.y -= scaledBounds.min.y;
+
+          state.modelRoot = modelRoot;
+          state.baseY = modelRoot.position.y;
+          state.baseScale = scale;
+          state.loadedFile = found.filename;
+          state.skeletons = result.skeletons || [];
+          state.skeletons.forEach((sk) => {
+            if (typeof sk.setCurrentPoseAsRest === "function") {
+              sk.setCurrentPoseAsRest();
+            }
+          });
+
+          result.meshes.forEach((m) => {
+            if (m instanceof BABYLON.AbstractMesh) {
+              shadowGen.addShadowCaster(m);
+              m.receiveShadows = true;
+            }
+          });
+
+          if (result.animationGroups && result.animationGroups.length > 0) {
+            result.animationGroups.forEach((ag) => {
+              const n = ag.name.toLowerCase();
+              if (n.includes("walk") || n.includes("run") || n.includes("move") || n.includes("jog")) {
+                state.walkAnimGroups.push(ag);
+              } else if (n.includes("idle") || n.includes("stand")) {
+                state.idleAnimGroups.push(ag);
+              }
+            });
+            if (state.walkAnimGroups.length === 0) {
+              state.walkAnimGroups.push(result.animationGroups[0]);
+            }
+            state.walkAnimGroups.forEach((ag) => ag.stop());
+            state.idleAnimGroups.forEach((ag) => ag.start(true));
+          }
+
+          if (state.walkAnimGroups.length === 0 && result.skeletons && result.skeletons.length > 0) {
+            const bones = result.skeletons[0].bones;
+            const findBone = (patterns) =>
+              bones.find((b) => {
+                const n = b.name.toLowerCase();
+                return patterns.some((p) => n.includes(p));
+              });
+            const makeEntry = (bone) => {
+              if (!bone) return null;
+              const tn = bone.getTransformNode();
+              if (tn) {
+                const baseQuat = tn.rotationQuaternion ? tn.rotationQuaternion.clone() : BABYLON.Quaternion.FromEulerVector(tn.rotation);
+                return { bone, tn, baseQuat };
+              }
+              return { bone, tn: null, baseRot: bone.getRotation(BABYLON.Space.LOCAL).clone() };
+            };
+            const leftArm = findBone(["leftarm", "leftupperarm", "upperarm_l", "upperarm.l", "arm_l", "arm.l", "l_upperarm", "l_arm", "left_arm"]);
+            const rightArm = findBone(["rightarm", "rightupperarm", "upperarm_r", "upperarm.r", "arm_r", "arm.r", "r_upperarm", "r_arm", "right_arm"]);
+            const leftLeg = findBone(["leftupleg", "leftthigh", "thigh_l", "thigh.l", "upleg_l", "leg_l", "leg.l", "l_thigh", "l_leg", "left_leg"]);
+            const rightLeg = findBone(["rightupleg", "rightthigh", "thigh_r", "thigh.r", "upleg_r", "leg_r", "leg.r", "r_thigh", "r_leg", "right_leg"]);
+            if (leftArm || rightArm || leftLeg || rightLeg) {
+              state.skeletonLimbs = {
+                leftArm: makeEntry(leftArm),
+                rightArm: makeEntry(rightArm),
+                leftLeg: makeEntry(leftLeg),
+                rightLeg: makeEntry(rightLeg)
+              };
+            }
+          }
+        } catch (err) {
+          console.warn(`Fehler beim Laden von ${folderName}:`, err);
+          if (folderName === "hexe") {
+            const fb = createFallbackWitch(scene, shadowGen);
+            fb.root.parent = container;
+            fb.root.rotation.y = 0;
+            state.fallbackRig = {
+              leftArm: fb.leftArmPivot,
+              rightArm: fb.rightArmPivot,
+              leftLeg: fb.leftLegPivot,
+              rightLeg: fb.rightLegPivot
+            };
+          } else {
+            // Einfache Fallback-Maus, falls mouse/ nicht geladen werden konnte
+            const body = BABYLON.MeshBuilder.CreateSphere("fbMouseBody", { diameterX: 0.35, diameterY: 0.25, diameterZ: 0.5 }, scene);
+            body.position.y = 0.14;
+            const mMat = new BABYLON.PBRMaterial("fbMouseMat", scene);
+            mMat.albedoColor = new BABYLON.Color3(0.55, 0.55, 0.58);
+            mMat.roughness = 0.85;
+            body.material = mMat;
+            body.parent = container;
+            shadowGen.addShadowCaster(body);
+          }
+        }
+
+        return state;
+      }
+
+      setStatus("Lade Hexe & Maus aus GitHub...", "bg-amber-400");
+      const [witchChar, mouseChar] = await Promise.all([
+        loadCharacterFolder("hexe", 1.75, "Hexe"),
+        loadCharacterFolder("mouse", 0.55, "Maus")
+      ]);
+
+      let activeChar = witchChar;
+      let isMouse = false;
+      mouseChar.container.setEnabled(false);
+
+      let isMoving = false;
+      let animTime = 0;
+      let verticalVel = 0;
+      let isGrounded = true;
+      let currentCrouchScale = 1.0;
+
+      function updateActiveStatus() {
+        const info = activeChar.loadedFile ? activeChar.loadedFile : `Fallback (${activeChar.label})`;
+        setStatus(`Aktiv: ${activeChar.label} (${info})`, "bg-emerald-400");
+        formBadge.textContent = activeChar.label;
+      }
+
+      function resetCharacterPose(ch) {
+        ch.walkAnimGroups.forEach((ag) => {
+          ag.pause();
+          ag.goToFrame(ag.from);
+          ag.reset();
+          ag.stop();
+        });
+        ch.idleAnimGroups.forEach((ag) => ag.stop());
+        if (ch.skeletons) {
+          ch.skeletons.forEach((sk) => {
+            if (typeof sk.returnToRest === "function") {
+              sk.returnToRest();
+            }
+          });
+        }
+        if (ch.idleAnimGroups.length > 0) {
+          ch.idleAnimGroups.forEach((ag) => ag.start(true));
+        }
+      }
+      updateActiveStatus();
+
+      // Q: Verwandlung Hexe <-> Maus
+      onTransformPressed = () => {
+        resetCharacterPose(activeChar);
+        activeChar.container.setEnabled(false);
+
+        isMouse = !isMouse;
+        activeChar = isMouse ? mouseChar : witchChar;
+        activeChar.container.setEnabled(true);
+        isMoving = false;
+        currentCrouchScale = 1.0;
+        activeChar.container.scaling.y = 1.0;
+
+        if (isMouse) {
+          // Maus hat kein Springen oder Hinhocken
+          verticalVel = 0;
+          playerRoot.position.y = 0;
+          isGrounded = true;
+        }
+
+        // Nach dem Aktivieren sauber auf Rest-Pose / Start-Frame zurücksetzen
+        resetCharacterPose(activeChar);
+        updateActiveStatus();
+      };
+
+      // Leertaste: Springen (nur als Hexe)
+      onJumpPressed = () => {
+        if (isMouse || !isGrounded) return;
+        verticalVel = 6.2;
+        isGrounded = false;
+      };
+
+      // Initiale Wiese erzeugen
+      updateChunks(0, 0);
+
+      // === Bewegungs- & Animations-Loop ===
+      scene.onBeforeRenderObservable.add(() => {
+        if (isMenuOpen) return;
+        const dt = Math.min(engine.getDeltaTime() / 1000, 0.05);
+
+        let moveX = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+        let moveZ = (keys.forward ? 1 : 0) - (keys.backward ? 1 : 0);
+        const movingNow = moveX !== 0 || moveZ !== 0;
+
+        // Hinhocken (Ctrl) nur als Hexe
+        const crouching = !isMouse && keys.crouch;
+        const targetCrouchY = crouching ? 0.62 : 1.0;
+        currentCrouchScale = BABYLON.Scalar.Lerp(currentCrouchScale, targetCrouchY, Math.min(1, dt * 12));
+        activeChar.container.scaling.y = currentCrouchScale;
+
+        // Schwerkraft & Sprung (nur als Hexe)
+        if (!isMouse) {
+          if (!isGrounded || verticalVel !== 0) {
+            verticalVel -= 15.5 * dt;
+            playerRoot.position.y += verticalVel * dt;
+            if (playerRoot.position.y <= 0) {
+              playerRoot.position.y = 0;
+              verticalVel = 0;
+              isGrounded = true;
+            }
+          }
+        } else {
+          playerRoot.position.y = 0;
+        }
+
+        if (movingNow) {
+          // Richtung relativ zur aktuellen Kamera-Blickrichtung berechnen
+          const forward = camera.getTarget().subtract(camera.position);
+          forward.y = 0;
+          forward.normalize();
+          const right = BABYLON.Vector3.Cross(BABYLON.Axis.Y, forward).normalize();
+
+          const dir = forward.scale(moveZ).add(right.scale(moveX)).normalize();
+          const baseSpeed = isMouse ? 5.6 : crouching ? 2.1 : keys.sprint ? 7.2 : 4.1;
+
+          playerRoot.position.x += dir.x * baseSpeed * dt;
+          playerRoot.position.z += dir.z * baseSpeed * dt;
+
+          // Weiche Drehung in Laufrichtung
+          const targetAngle = Math.atan2(dir.x, dir.z);
+          let diff = targetAngle - playerRoot.rotation.y;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          playerRoot.rotation.y += diff * Math.min(1, dt * 10);
+        }
+
+        // Animations-Zustand (Laufen vs. Stehen) umschalten
+        if (movingNow !== isMoving) {
+          isMoving = movingNow;
+          if (isMoving) {
+            activeChar.idleAnimGroups.forEach((ag) => ag.stop());
+            activeChar.walkAnimGroups.forEach((ag) => ag.start(true, keys.sprint ? 1.4 : 1.0));
+          } else {
+            resetCharacterPose(activeChar);
+          }
+        }
+
+        if (isMoving) {
+          animTime += dt * (keys.sprint ? 12 : 8);
+        }
+
+        // Arm- & Beinschwung für Fallback-Hexe
+        if (activeChar.fallbackRig) {
+          const swing = isMoving ? Math.sin(animTime) * 0.65 : 0;
+          activeChar.fallbackRig.leftArm.rotation.x = BABYLON.Scalar.Lerp(activeChar.fallbackRig.leftArm.rotation.x, swing, dt * 10);
+          activeChar.fallbackRig.rightArm.rotation.x = BABYLON.Scalar.Lerp(activeChar.fallbackRig.rightArm.rotation.x, -swing, dt * 10);
+          activeChar.fallbackRig.leftLeg.rotation.x = BABYLON.Scalar.Lerp(activeChar.fallbackRig.leftLeg.rotation.x, -swing * 0.85, dt * 10);
+          activeChar.fallbackRig.rightLeg.rotation.x = BABYLON.Scalar.Lerp(activeChar.fallbackRig.rightLeg.rotation.x, swing * 0.85, dt * 10);
+        }
+
+        // Prozeduraler Arm- & Beinschwung für ein geladenes Skelett ohne Walk-Animation
+        if (activeChar.skeletonLimbs) {
+          const swing = isMoving ? Math.sin(animTime) * 0.55 : 0;
+          const applySwing = (entry, angle) => {
+            if (!entry) return;
+            if (entry.tn) {
+              const delta = BABYLON.Quaternion.RotationAxis(BABYLON.Axis.X, angle);
+              entry.tn.rotationQuaternion = entry.baseQuat.multiply(delta);
+            } else {
+              entry.bone.setRotation(
+                new BABYLON.Vector3(entry.baseRot.x + angle, entry.baseRot.y, entry.baseRot.z),
+                BABYLON.Space.LOCAL
+              );
+            }
+          };
+          applySwing(activeChar.skeletonLimbs.leftArm, swing);
+          applySwing(activeChar.skeletonLimbs.rightArm, -swing);
+          applySwing(activeChar.skeletonLimbs.leftLeg, -swing * 0.85);
+          applySwing(activeChar.skeletonLimbs.rightLeg, swing * 0.85);
+        }
+
+        // Fallback-Laufbewegung (leichtes Wippen & Neigen), falls statisch
+        if (activeChar.modelRoot && activeChar.walkAnimGroups.length === 0) {
+          const bob = isMoving ? Math.abs(Math.sin(animTime)) * 0.055 : 0;
+          const tiltZ = isMoving ? Math.sin(animTime) * 0.035 : 0;
+          const leanX = isMoving ? (keys.sprint ? 0.1 : 0.05) : 0;
+          activeChar.modelRoot.position.y = BABYLON.Scalar.Lerp(activeChar.modelRoot.position.y, activeChar.baseY + bob, dt * 12);
+          activeChar.modelRoot.rotation.z = BABYLON.Scalar.Lerp(activeChar.modelRoot.rotation.z, tiltZ, dt * 10);
+          activeChar.modelRoot.rotation.x = BABYLON.Scalar.Lerp(activeChar.modelRoot.rotation.x, leanX, dt * 10);
+        }
+
+        // Kamera sanft auf die aktuelle Figur nachführen
+        const camHeight = isMouse ? 0.45 : crouching ? 0.8 : 1.15;
+        const targetPos = playerRoot.position.add(new BABYLON.Vector3(0, camHeight, 0));
+        camera.target = BABYLON.Vector3.Lerp(camera.target, targetPos, Math.min(1, dt * 8));
+
+        // Unendliche Wiese nachladen
+        updateChunks(playerRoot.position.x, playerRoot.position.z);
+      });
+
+      window.addEventListener("resize", () => engine.resize());
+      engine.runRenderLoop(() => scene.render());
+    }
+
+    createScene();
+  </script>
+</body>
+</html>
